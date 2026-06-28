@@ -1,0 +1,168 @@
+{% extends "network/layout.html" %}
+
+{% block title %}@{{ profile_user.username }} – Network{% endblock %}
+
+{% block body %}
+<div class="card mb-4 shadow-sm">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h3 class="mb-1">@{{ profile_user.username }}</h3>
+                <span class="text-muted mr-3">
+                    <strong id="followers-count">{{ followers_count }}</strong> Followers
+                </span>
+                <span class="text-muted">
+                    <strong>{{ following_count }}</strong> Following
+                </span>
+            </div>
+            {% if user.is_authenticated and not is_self %}
+            <button id="follow-btn"
+                    class="btn {% if is_following %}btn-outline-secondary{% else %}btn-primary{% endif %}"
+                    data-username="{{ profile_user.username }}">
+                {% if is_following %}Unfollow{% else %}Follow{% endif %}
+            </button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<h5>Posts</h5>
+{% for post in page_obj %}
+<div class="card mb-3 shadow-sm post-card" id="post-{{ post.id }}">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+            <small class="text-muted">{{ post.created_at|date:"M d, Y, g:i A" }}</small>
+            {% if user.is_authenticated and user == post.author %}
+            <button class="btn btn-sm btn-outline-secondary edit-btn" data-post-id="{{ post.id }}">Edit</button>
+            {% endif %}
+        </div>
+
+        <p class="mt-2 mb-1 post-content" id="content-{{ post.id }}">{{ post.content }}</p>
+
+        <div class="edit-area d-none" id="edit-{{ post.id }}">
+            <textarea class="form-control mb-2 edit-textarea" rows="3">{{ post.content }}</textarea>
+            <button class="btn btn-sm btn-success save-btn" data-post-id="{{ post.id }}">Save</button>
+            <button class="btn btn-sm btn-secondary cancel-btn" data-post-id="{{ post.id }}">Cancel</button>
+        </div>
+
+        <div class="mt-2">
+            {% if user.is_authenticated %}
+            <button class="btn btn-sm like-btn {% if user in post.likes.all %}btn-danger{% else %}btn-outline-danger{% endif %}"
+                    data-post-id="{{ post.id }}">
+                ❤️ <span class="like-count">{{ post.like_count }}</span>
+            </button>
+            {% else %}
+            <span class="text-muted">❤️ {{ post.like_count }}</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% empty %}
+<p class="text-muted">No posts yet.</p>
+{% endfor %}
+
+<!-- Pagination -->
+{% if page_obj.has_other_pages %}
+<nav>
+    <ul class="pagination justify-content-center">
+        {% if page_obj.has_previous %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.previous_page_number }}">← Previous</a>
+        </li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">← Previous</span></li>
+        {% endif %}
+        <li class="page-item disabled">
+            <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        </li>
+        {% if page_obj.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.next_page_number }}">Next →</a>
+        </li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">Next →</span></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
+
+{% block script %}
+<script>
+const csrfToken = "{{ csrf_token }}";
+
+// Follow/Unfollow
+const followBtn = document.getElementById('follow-btn');
+if (followBtn) {
+    followBtn.addEventListener('click', async function () {
+        const username = this.dataset.username;
+        const res = await fetch(`/api/follow/${username}`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken }
+        });
+        const data = await res.json();
+        this.textContent = data.following ? 'Unfollow' : 'Follow';
+        this.className = `btn ${data.following ? 'btn-outline-secondary' : 'btn-primary'}`;
+        document.getElementById('followers-count').textContent = data.followers_count;
+    });
+}
+
+// Like toggle
+document.querySelectorAll('.like-btn').forEach(btn => {
+    btn.addEventListener('click', async function () {
+        const postId = this.dataset.postId;
+        const res = await fetch(`/api/posts/${postId}/like`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken }
+        });
+        const data = await res.json();
+        this.querySelector('.like-count').textContent = data.likes;
+        this.className = `btn btn-sm like-btn ${data.liked ? 'btn-danger' : 'btn-outline-danger'}`;
+    });
+});
+
+// Edit post
+document.querySelectorAll('.edit-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+        const postId = this.dataset.postId;
+        document.getElementById(`content-${postId}`).classList.add('d-none');
+        document.getElementById(`edit-${postId}`).classList.remove('d-none');
+        this.classList.add('d-none');
+    });
+});
+
+document.querySelectorAll('.cancel-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+        const postId = this.dataset.postId;
+        document.getElementById(`edit-${postId}`).classList.add('d-none');
+        document.getElementById(`content-${postId}`).classList.remove('d-none');
+        document.querySelector(`.edit-btn[data-post-id="${postId}"]`).classList.remove('d-none');
+    });
+});
+
+document.querySelectorAll('.save-btn').forEach(btn => {
+    btn.addEventListener('click', async function () {
+        const postId = this.dataset.postId;
+        const textarea = document.querySelector(`#edit-${postId} .edit-textarea`);
+        const newContent = textarea.value.trim();
+        if (!newContent) return;
+        const res = await fetch(`/api/posts/${postId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+            },
+            body: JSON.stringify({ content: newContent })
+        });
+        if (res.ok) {
+            const data = await res.json();
+            const contentEl = document.getElementById(`content-${postId}`);
+            contentEl.textContent = data.content;
+            contentEl.classList.remove('d-none');
+            document.getElementById(`edit-${postId}`).classList.add('d-none');
+            document.querySelector(`.edit-btn[data-post-id="${postId}"]`).classList.remove('d-none');
+        }
+    });
+});
+</script>
+{% endblock %}

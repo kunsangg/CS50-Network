@@ -1,0 +1,45 @@
+body {
+    background-color: #f8f9fa;
+}
+
+.post-card {
+    border: none;
+    border-radius: 12px;
+    transition: box-shadow 0.2s ease;
+}
+
+.post-card:hover {
+    box-shadow: 0 4px 16px rgba(0,0,0,0.10) !important;
+}
+
+.navbar-brand {
+    font-size: 1.3rem;
+    font-weight: 700;
+}
+
+.like-btn {
+    border-radius: 20px;
+    font-size: 0.85rem;
+    padding: 2px 12px;
+}
+
+.edit-textarea {
+    font-size: 0.95rem;
+}
+
+a.font-weight-bold {
+    text-decoration: none;
+}
+
+a.font-weight-bold:hover {
+    text-decoration: underline;
+}
+
+.pagination .page-link {
+    color: #343a40;
+}
+
+.pagination .page-item.active .page-link {
+    background-color: #343a40;
+    border-color: #343a40;
+}
